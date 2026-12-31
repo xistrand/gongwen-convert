@@ -23,6 +23,6 @@
    ```
    也可单独打包：`npm run dist:win64`（仅 64 位）或 `npm run dist:win32`（仅 32 位）。
 
-打包成品位于 `release/` 目录：
+打包成品位（无需额外安装字体）于 `release/` 目录：
 - 64 位单文件：`release/公文转换-0.2.0-win-x64-portable.exe`（及绿色目录 `release/win-unpacked/`）
 - 32 位单文件：`release/公文转换-0.2.0-win-ia32-portable.exe`（及绿色目录 `release/win-ia32-unpacked/`）
