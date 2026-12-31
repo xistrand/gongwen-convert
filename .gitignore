@@ -1,0 +1,8 @@
+node_modules/
+dist/
+release/
+tmp/
+*.log
+assets/fonts/*.ttf
+assets/fonts/*.otf
+assets/fonts/*.ttc

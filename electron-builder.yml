@@ -1,0 +1,25 @@
+asar: false
+appId: com.gongwen.convert
+productName: 公文转换
+directories:
+  output: release
+  buildResources: build
+files:
+  - dist/**/*
+  - assets/icon.ico
+  - assets/icon.png
+  - package.json
+extraResources:
+  - from: assets/fonts
+    to: fonts
+    filter:
+      - "**/*"
+afterPack: ./scripts/trim-locales.js
+win:
+  icon: build/icon.ico
+  target:
+    - portable
+    - dir
+  requestedExecutionLevel: asInvoker
+portable:
+  artifactName: 公文转换-${version}-win-${arch}-portable.exe

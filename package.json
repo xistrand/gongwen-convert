@@ -1,0 +1,39 @@
+{
+  "name": "gongwen-convert",
+  "version": "0.2.0",
+  "description": "公文转换 — 支持 Win7 至 Win11（64位/32位）的离线公文正文一键转换工具",
+  "main": "dist/main/index.js",
+  "scripts": {
+    "build:engine": "tsc -p tsconfig.engine.json",
+    "build:main": "tsc -p tsconfig.main.json",
+    "build:renderer": "vite build",
+    "build": "npm run build:engine && npm run build:main && npm run build:renderer",
+    "dev:renderer": "vite",
+    "start": "npm run build && electron .",
+    "test:smoke": "node scripts/smoke-test.js",
+    "dist:win64": "npm run build && electron-builder --win --x64",
+    "dist:win32": "npm run build && electron-builder --win --ia32",
+    "dist:win": "npm run build && electron-builder --win --x64 --ia32",
+    "dist:win7": "npm run dist:win",
+    "cli": "node dist/engine/cli.js"
+  },
+  "dependencies": {
+    "@xmldom/xmldom": "^0.8.10",
+    "jszip": "^3.10.1"
+  },
+  "devDependencies": {
+    "@types/node": "^16.18.68",
+    "@types/react": "^18.2.45",
+    "@types/react-dom": "^18.2.18",
+    "@vitejs/plugin-react": "^4.2.1",
+    "autoprefixer": "^10.4.16",
+    "electron": "22.3.27",
+    "electron-builder": "^24.9.1",
+    "postcss": "^8.4.32",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "tailwindcss": "^3.4.0",
+    "typescript": "^5.3.3",
+    "vite": "4.5.3"
+  }
+}
