@@ -1,7 +1,7 @@
 <div align="center">
   <img src="./assets/icon.png" alt="公文转换图标" width="96" height="96" />
   <h1>公文转换</h1>
-  <p>面向 Windows（Win7–Win11）、统信 UOS（x64/arm64）与龙芯（LoongArch64）的离线公文正文一键格式转换工具</p>
+  <p>面向 Windows（Win7–Win11）、统信 UOS（x64/arm64）与龙芯（LoongArch64）的离线公文格式一键转换工具</p>
   <p>
     <a href="https://github.com/xistrand/gongwen-convert/releases/latest">
       <img src="https://img.shields.io/github/v/release/xistrand/gongwen-convert?label=立即下载&color=E04E44&style=flat-square" alt="Latest Release" />
