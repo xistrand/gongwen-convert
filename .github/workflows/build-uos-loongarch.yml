@@ -40,7 +40,9 @@ jobs:
           npm run test:smoke
 
       - name: 打包统信 UOS x64 与 arm64 (.deb + 绿色 .tar.gz)
-        run: npm run dist:linux
+        run: |
+          npx electron-builder --linux deb tar.gz --x64 --publish never
+          npx electron-builder --linux deb tar.gz --arm64 --publish never
 
       - name: 上传统信原生版产物
         uses: actions/upload-artifact@v4
