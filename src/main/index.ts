@@ -21,12 +21,19 @@ import {
 app.disableHardwareAcceleration();
 
 function resolveAppIconPath(): string | undefined {
-  const candidates = [
-    path.join(app.getAppPath(), 'assets', 'icon.ico'),
-    path.join(app.getAppPath(), 'assets', 'icon.png'),
-    path.join(__dirname, '../../assets/icon.ico'),
-    path.join(__dirname, '../../build/icon.ico'),
-  ];
+  const candidates =
+    process.platform === 'linux'
+      ? [
+          path.join(app.getAppPath(), 'assets', 'icon.png'),
+          path.join(__dirname, '../../assets/icon.png'),
+          path.join(__dirname, '../../build/icon.png'),
+        ]
+      : [
+          path.join(app.getAppPath(), 'assets', 'icon.ico'),
+          path.join(app.getAppPath(), 'assets', 'icon.png'),
+          path.join(__dirname, '../../assets/icon.ico'),
+          path.join(__dirname, '../../build/icon.ico'),
+        ];
   for (const p of candidates) {
     if (fs.existsSync(p)) return p;
   }

@@ -23,3 +23,29 @@ win:
   requestedExecutionLevel: asInvoker
 portable:
   artifactName: 公文转换-${version}-win-${arch}-portable.exe
+linux:
+  icon: build/icon.png
+  executableName: gongwen-convert
+  category: Office
+  maintainer: xistrand <xistrand@users.noreply.github.com>
+  synopsis: 离线公文正文一键格式转换工具
+  description: 面向国产系统与 Windows 的离线公文正文一键格式转换工具，支持国标排版、自定义常用预设、双轨兜底与公文字体按需加载。
+  artifactName: gongwen-convert-${version}-linux-${arch}.${ext}
+  desktop:
+    Name: 公文转换
+    Name[zh_CN]: 公文转换
+    Comment: 离线公文正文一键格式转换工具
+    Comment[zh_CN]: 离线公文正文一键格式转换工具
+    Categories: Office;
+  target:
+    - target: deb
+      arch:
+        - x64
+        - arm64
+    - target: tar.gz
+      arch:
+        - x64
+        - arm64
+deb:
+  packageName: gongwen-convert
+  compression: xz

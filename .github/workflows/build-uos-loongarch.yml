@@ -1,0 +1,145 @@
+name: 打包统信 UOS 与龙芯专版
+
+on:
+  workflow_dispatch:
+    inputs:
+      loong_oldworld_url:
+        description: "（可选）龙芯旧世界 ABI 1.0（统信 UOS V20）Electron zip 下载直链，留空则自动尝试从 loongson/electron 匹配"
+        required: false
+        default: ""
+      loong_newworld_url:
+        description: "（可选）龙芯新世界 ABI 2.0（统信 UOS 25）Electron zip 下载直链，留空则自动拉取 darkyzhou/electron-loong64 最新版"
+        required: false
+        default: ""
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-uos-native:
+    name: 统信 UOS 原生版 (x64 + arm64 飞腾/鲲鹏)
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取源码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 安装项目依赖
+        run: npm install --legacy-peer-deps
+
+      - name: 编译并冒烟自检
+        run: |
+          npm run build
+          npm run test:smoke
+
+      - name: 打包统信 UOS x64 与 arm64 (.deb + 绿色 .tar.gz)
+        run: npm run dist:linux
+
+      - name: 上传统信原生版产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: gongwen-convert-uos-x64-arm64
+          path: |
+            release/*.deb
+            release/*.tar.gz
+
+  build-loong64-newworld:
+    name: 龙芯专版 · 新世界 ABI 2.0 (loong64 / UOS 25)
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取源码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 安装依赖并编译
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: 下载龙芯新世界 Electron 预编译包 (darkyzhou/electron-loong64)
+        env:
+          CUSTOM_URL: ${{ github.event.inputs.loong_newworld_url }}
+        run: |
+          mkdir -p tmp
+          if [ -n "$CUSTOM_URL" ]; then
+            DL_URL="$CUSTOM_URL"
+          else
+            DL_URL=$(curl -fsSL https://api.github.com/repos/darkyzhou/electron-loong64/releases/latest \
+              | jq -r '.assets[] | select(.name | test("^electron-v.*-linux-loong64\\.zip$")) | .browser_download_url' \
+              | head -n 1)
+          fi
+          echo "Using Electron URL: $DL_URL"
+          test -n "$DL_URL"
+          curl -fSL "$DL_URL" -o tmp/electron-loong64.zip
+
+      - name: 组装龙芯新世界专版 (.deb + 绿色 .tar.gz)
+        run: node scripts/build-loongarch.js --arch loong64 --electron-zip tmp/electron-loong64.zip
+
+      - name: 上传龙芯新世界产物
+        uses: actions/upload-artifact@v4
+        with:
+          name: gongwen-convert-loong64-newworld
+          path: |
+            release/*loong64*.deb
+            release/*loong64*.tar.gz
+
+  build-loongarch64-oldworld:
+    name: 龙芯专版 · 旧世界 ABI 1.0 (loongarch64 / UOS V20)
+    runs-on: ubuntu-latest
+    steps:
+      - name: 拉取源码
+        uses: actions/checkout@v4
+
+      - name: 安装 Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: 安装依赖并编译
+        run: |
+          npm install --legacy-peer-deps
+          npm run build
+
+      - name: 匹配或下载龙芯旧世界 Electron 包 (loongson/electron)
+        id: fetch_oldworld
+        env:
+          CUSTOM_URL: ${{ github.event.inputs.loong_oldworld_url }}
+        run: |
+          mkdir -p tmp
+          DL_URL="$CUSTOM_URL"
+          if [ -z "$DL_URL" ]; then
+            DL_URL=$(curl -fsSL "https://api.github.com/repos/loongson/electron/releases?per_page=20" \
+              | jq -r '[.[].assets[] | select(.name | test("^electron-v.*-linux-loong(arch)?64\\.zip$"))][0].browser_download_url // empty')
+          fi
+          if [ -z "$DL_URL" ]; then
+            echo "found=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::未在 loongson/electron 公开 Release 中自动匹配到旧世界 zip；如需打 UOS V20 旧世界包，可在手动触发工作流时填入 loong_oldworld_url，或在龙芯 UOS 机器上本地执行 build-loongarch.js。"
+            exit 0
+          fi
+          echo "Using Old-World Electron URL: $DL_URL"
+          curl -fSL "$DL_URL" -o tmp/electron-loongarch64.zip
+          echo "found=true" >> "$GITHUB_OUTPUT"
+
+      - name: 组装龙芯旧世界专版 (.deb + 绿色 .tar.gz)
+        if: steps.fetch_oldworld.outputs.found == 'true'
+        run: node scripts/build-loongarch.js --arch loongarch64 --electron-zip tmp/electron-loongarch64.zip
+
+      - name: 上传龙芯旧世界产物
+        if: steps.fetch_oldworld.outputs.found == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gongwen-convert-loongarch64-oldworld
+          path: |
+            release/*loongarch64*.deb
+            release/*loongarch64*.tar.gz

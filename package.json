@@ -1,8 +1,9 @@
 {
   "name": "gongwen-convert",
-  "version": "0.2.0",
-  "description": "公文转换 — 支持 Win7 至 Win11（64位/32位）的离线公文正文一键转换工具",
+  "version": "0.3.0",
+  "description": "公文转换 — 支持 Win7–Win11（64位/32位）、统信 UOS（x64/arm64）与龙芯（LoongArch64）的离线公文正文一键转换工具",
   "main": "dist/main/index.js",
+  "author": "xistrand",
   "scripts": {
     "build:engine": "tsc -p tsconfig.engine.json",
     "build:main": "tsc -p tsconfig.main.json",
@@ -15,6 +16,11 @@
     "dist:win32": "npm run build && electron-builder --win --ia32",
     "dist:win": "npm run build && electron-builder --win --x64 --ia32",
     "dist:win7": "npm run dist:win",
+    "dist:linux": "npm run build && electron-builder --linux --x64 --arm64",
+    "dist:linux-x64": "npm run build && electron-builder --linux --x64",
+    "dist:linux-arm64": "npm run build && electron-builder --linux --arm64",
+    "dist:loong64": "npm run build && node scripts/build-loongarch.js --arch loong64",
+    "dist:loongarch64": "npm run build && node scripts/build-loongarch.js --arch loongarch64",
     "cli": "node dist/engine/cli.js"
   },
   "dependencies": {

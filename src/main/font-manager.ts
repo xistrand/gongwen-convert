@@ -116,10 +116,19 @@ export function getBundledFontsDir(): string {
 }
 
 export function getExternalFontsDir(): string {
+  if (process.env.GONGWEN_PORTABLE_DIR) {
+    return path.join(process.env.GONGWEN_PORTABLE_DIR, 'fonts');
+  }
   if (process.env.PORTABLE_EXECUTABLE_DIR) {
     return path.join(process.env.PORTABLE_EXECUTABLE_DIR, 'fonts');
   }
+  if (process.env.APPIMAGE) {
+    return path.join(path.dirname(process.env.APPIMAGE), 'fonts');
+  }
   if (app.isPackaged) {
+    if (process.platform === 'linux' && app.getPath('exe').startsWith('/opt/')) {
+      return path.join(os.homedir(), '.local', 'share', 'fonts', 'gongwen-convert');
+    }
     return path.join(path.dirname(app.getPath('exe')), 'fonts');
   }
   return path.join(app.getAppPath(), 'fonts');
@@ -127,14 +136,24 @@ export function getExternalFontsDir(): string {
 
 function listFontFiles(dirPath: string): string[] {
   if (!fs.existsSync(dirPath)) return [];
-  try {
-    return fs
-      .readdirSync(dirPath)
-      .filter((fn) => /\.(ttf|otf|ttc)$/i.test(fn))
-      .map((fn) => path.join(dirPath, fn));
-  } catch {
-    return [];
-  }
+  const results: string[] = [];
+  const walk = (cur: string, depth: number) => {
+    if (depth > 3) return;
+    try {
+      for (const entry of fs.readdirSync(cur, { withFileTypes: true })) {
+        const full = path.join(cur, entry.name);
+        if (entry.isDirectory()) {
+          walk(full, depth + 1);
+        } else if (/\.(ttf|otf|ttc)$/i.test(entry.name)) {
+          results.push(full);
+        }
+      }
+    } catch {
+      // ignore unreadable dirs
+    }
+  };
+  walk(dirPath, 0);
+  return results;
 }
 
 function matchFontFile(fontName: string, files: string[]): string | undefined {
@@ -157,6 +176,18 @@ function matchFontFile(fontName: string, files: string[]): string | undefined {
     }
   }
   return undefined;
+}
+
+function execCommand(cmd: string, args: string[], timeoutMs = 15000): Promise<string> {
+  return new Promise((resolve, reject) => {
+    execFile(cmd, args, { encoding: 'utf-8', timeout: timeoutMs }, (err, stdout, stderr) => {
+      if (err) {
+        reject(new Error((stderr || err.message || `${cmd} 执行失败`).trim()));
+        return;
+      }
+      resolve(stdout || '');
+    });
+  });
 }
 
 function runPowerShellScript(scriptContent: string, timeoutMs = 20000): Promise<string> {
@@ -188,9 +219,36 @@ function runPowerShellScript(scriptContent: string, timeoutMs = 20000): Promise<
 
 async function getInstalledFontFamilies(): Promise<Set<string>> {
   const result = new Set<string>();
+
+  if (process.platform === 'linux') {
+    try {
+      const out = await execCommand('fc-list', [':', 'family'], 10000);
+      for (const line of out.split(/\r?\n/)) {
+        for (const part of line.split(',')) {
+          const trimmed = part.trim();
+          if (trimmed) result.add(trimmed.toLowerCase());
+        }
+      }
+    } catch {
+      const linuxDirs = [
+        '/usr/share/fonts',
+        '/usr/local/share/fonts',
+        path.join(os.homedir(), '.local', 'share', 'fonts'),
+        path.join(os.homedir(), '.fonts'),
+      ];
+      for (const d of linuxDirs) {
+        for (const fp of listFontFiles(d)) {
+          result.add(path.basename(fp, path.extname(fp)).toLowerCase());
+        }
+      }
+    }
+    return result;
+  }
+
   if (process.platform !== 'win32') {
     return result;
   }
+
   const ps = [
     '[Console]::OutputEncoding = [System.Text.Encoding]::UTF8',
     'Add-Type -AssemblyName System.Drawing',
@@ -281,6 +339,10 @@ function escapePsSingleQuote(str: string): string {
   return str.replace(/'/g, "''");
 }
 
+function escapeShSingleQuote(str: string): string {
+  return str.replace(/'/g, "'\\''");
+}
+
 export async function loadFontsTemporary(filePaths: string[]): Promise<FontLoadResult> {
   const validFiles = Array.from(new Set(filePaths)).filter((fp) => fp && fs.existsSync(fp));
   if (validFiles.length === 0) {
@@ -291,8 +353,32 @@ export async function loadFontsTemporary(filePaths: string[]): Promise<FontLoadR
       message: '未找到可供加载的本地字体文件，请确认字体已内置或放入外置 fonts 文件夹。',
     };
   }
+
+  // Linux / 统信 UOS：直接写入当前用户 ~/.local/share/fonts 并刷新 fc-cache（全程免管理员密码且重启永久保留）
+  if (process.platform === 'linux') {
+    const userFontsDir = path.join(os.homedir(), '.local', 'share', 'fonts', 'gongwen-convert');
+    fs.mkdirSync(userFontsDir, { recursive: true });
+    const installedNames: string[] = [];
+    for (const src of validFiles) {
+      const dest = path.join(userFontsDir, path.basename(src));
+      fs.copyFileSync(src, dest);
+      installedNames.push(path.basename(src));
+    }
+    try {
+      await execCommand('fc-cache', ['-f', path.join(os.homedir(), '.local', 'share', 'fonts')], 20000);
+    } catch {
+      // 部分极简环境无 fc-cache 时忽略，重启 WPS 后字体目录仍可被读取
+    }
+    return {
+      ok: true,
+      mode: 'temporary',
+      loadedFiles: installedNames,
+      message: `已免密码安装 ${installedNames.length} 款字体到当前用户字体目录（~/.local/share/fonts/gongwen-convert），关闭并重开 WPS 即可永久生效。`,
+    };
+  }
+
   if (process.platform !== 'win32') {
-    return { ok: false, mode: 'temporary', loadedFiles: [], message: '临时字体加载仅支持 Windows 系统。' };
+    return { ok: false, mode: 'temporary', loadedFiles: [], message: '当前操作系统暂不支持自动加载字体。' };
   }
 
   const cacheDir = path.join(process.env.LOCALAPPDATA || os.tmpdir(), 'GongwenConvert', 'font-cache');
@@ -353,8 +439,35 @@ export async function installFontsSystem(filePaths: string[]): Promise<FontLoadR
       message: '未找到可供安装的本地字体文件。',
     };
   }
+
+  // Linux / 统信 UOS：通过 pkexec 弹窗授权安装至全局 /usr/local/share/fonts/gongwen-convert
+  if (process.platform === 'linux') {
+    const destDir = '/usr/local/share/fonts/gongwen-convert';
+    const copyCmds = validFiles
+      .map((src) => `cp -f '${escapeShSingleQuote(src)}' '${destDir}/${escapeShSingleQuote(path.basename(src))}'`)
+      .join(' && ');
+    const shCmd = `mkdir -p '${destDir}' && ${copyCmds} && chmod -R a+rX '${destDir}' && fc-cache -f`;
+    try {
+      await execCommand('pkexec', ['sh', '-c', shCmd], 60000);
+      return {
+        ok: true,
+        mode: 'system',
+        loadedFiles: validFiles.map((p) => path.basename(p)),
+        message: `已全局安装 ${validFiles.length} 款字体到 ${destDir}（所有账户可用；重开 WPS 即可生效）。`,
+      };
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      return {
+        ok: false,
+        mode: 'system',
+        loadedFiles: [],
+        message: `全局安装未完成（可能取消了授权或受系统策略限制，建议改用左侧免密码安装）：${msg}`,
+      };
+    }
+  }
+
   if (process.platform !== 'win32') {
-    return { ok: false, mode: 'system', loadedFiles: [], message: '永久安装仅支持 Windows 系统。' };
+    return { ok: false, mode: 'system', loadedFiles: [], message: '当前操作系统暂不支持系统级字体安装。' };
   }
 
   const innerScriptPath = path.join(os.tmpdir(), `gw_install_fonts_${Date.now()}.ps1`);

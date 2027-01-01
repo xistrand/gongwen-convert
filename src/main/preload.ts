@@ -1,7 +1,22 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type { FormatProfile } from '../engine/spec';
 
+const electronMod = require('electron') as {
+  webUtils?: { getPathForFile?: (file: File) => string };
+};
+
 contextBridge.exposeInMainWorld('gongwenApi', {
+  platform: process.platform,
+  getPathForFile: (file: File) => {
+    try {
+      if (electronMod.webUtils && typeof electronMod.webUtils.getPathForFile === 'function') {
+        return electronMod.webUtils.getPathForFile(file) || '';
+      }
+    } catch {
+      // fallback for Electron 22
+    }
+    return (file as File & { path?: string }).path || '';
+  },
   pickFiles: () => ipcRenderer.invoke('dialog:open-files'),
   preScan: (filePath: string) => ipcRenderer.invoke('doc:prescan', filePath),
   convert: (filePath: string, mode: 'format-only' | 'autocorrect', presetId?: string) =>

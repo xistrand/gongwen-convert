@@ -17,6 +17,8 @@ import type {
 declare global {
   interface Window {
     gongwenApi: {
+      platform?: string;
+      getPathForFile?: (file: File) => string;
       pickFiles: () => Promise<string[]>;
       preScan: (filePath: string) => Promise<ScanReport>;
       convert: (
@@ -371,7 +373,9 @@ export default function App() {
     if (!files || files.length === 0) return;
     const paths: string[] = [];
     for (const f of Array.from(files)) {
-      const fp = (f as File & { path?: string }).path;
+      const fp =
+        (window.gongwenApi.getPathForFile ? window.gongwenApi.getPathForFile(f) : '') ||
+        (f as File & { path?: string }).path;
       if (fp) paths.push(fp);
     }
     await processFilePaths(paths);
@@ -1188,9 +1192,15 @@ export default function App() {
                       onClick={() => handleLoadFonts('temporary')}
                       className="px-3 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium hover:bg-slate-800 disabled:opacity-50 text-left"
                     >
-                      <div>免管理员临时加载（推荐）</div>
+                      <div>
+                        {window.gongwenApi.platform === 'linux'
+                          ? '免密码安装到当前用户（推荐）'
+                          : '免管理员临时加载（推荐）'}
+                      </div>
                       <div className="text-[10px] text-slate-300 font-normal mt-0.5">
-                        零 UAC 弹窗 · 本次开机有效 · 重启自动还原
+                        {window.gongwenApi.platform === 'linux'
+                          ? '无需 root 密码 · 写入 ~/.local/share/fonts · 重启永久保留'
+                          : '零 UAC 弹窗 · 本次开机有效 · 重启自动还原'}
                       </div>
                     </button>
                     <button
@@ -1198,9 +1208,15 @@ export default function App() {
                       onClick={() => handleLoadFonts('system')}
                       className="px-3 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 text-xs font-medium hover:bg-slate-100 disabled:opacity-50 text-left"
                     >
-                      <div>永久安装到系统字体库</div>
+                      <div>
+                        {window.gongwenApi.platform === 'linux'
+                          ? '全局安装到系统目录（所有账户）'
+                          : '永久安装到系统字体库'}
+                      </div>
                       <div className="text-[10px] text-slate-500 font-normal mt-0.5">
-                        需点一次管理员授权 · 重启永久保留
+                        {window.gongwenApi.platform === 'linux'
+                          ? '需输入一次管理员密码 · 写入 /usr/local/share/fonts'
+                          : '需点一次管理员授权 · 重启永久保留'}
                       </div>
                     </button>
                   </div>
